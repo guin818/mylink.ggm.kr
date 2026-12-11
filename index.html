@@ -27,7 +27,20 @@ async function api(path, body) {
   label { display:block; font-size:13px; color:#94a3b8; margin:14px 0 6px; }
   input { width:100%; padding:13px; border-radius:10px; border:1px solid #334155; background:#0f172a; color:#e2e8f0; font-size:16px; }
   .row { display:flex; align-items:center; gap:6px; }
-  .row span { color:#64748b; font-size:14px; white-space:nowrap; }
+  .row input { flex:1; min-width:0; }
+  .dd { position:relative; flex:none; }
+  .dd-btn { width:auto; margin:0; display:flex; align-items:center; gap:8px; padding:13px 12px; border-radius:10px; border:1px solid #334155; background:#0f172a; color:#38bdf8; font-size:16px; font-weight:700; }
+  .dd-btn svg { transition:transform .2s; }
+  .dd.open .dd-btn { border-color:#38bdf8; }
+  .dd.open .dd-btn svg { transform:rotate(180deg); }
+  .dd-menu { display:none; position:absolute; top:calc(100% + 6px); left:0; min-width:100%; background:#1e293b; border:1px solid #334155; border-radius:12px; padding:6px; box-shadow:0 12px 30px rgba(0,0,0,.5); z-index:10; }
+  .dd.open .dd-menu { display:block; animation:pop .15s ease-out; }
+  @keyframes pop { from { opacity:0; transform:translateY(-4px); } }
+  .dd-item { display:flex; align-items:center; justify-content:space-between; gap:14px; padding:12px; border-radius:8px; color:#e2e8f0; font-size:16px; cursor:pointer; white-space:nowrap; }
+  .dd-item:hover { background:#334155; }
+  .dd-item.on { color:#38bdf8; font-weight:700; background:#0c2a3d; }
+  .dd-item .ck { visibility:hidden; }
+  .dd-item.on .ck { visibility:visible; }
   button { width:100%; margin-top:20px; padding:14px; border:0; border-radius:10px; background:#38bdf8; color:#0f172a; font-size:16px; font-weight:700; cursor:pointer; }
   button:disabled { opacity:.5; }
   #result { display:none; margin-top:22px; text-align:center; }
@@ -45,8 +58,17 @@ async function api(path, body) {
   <label>긴 주소</label>
   <input id="url" placeholder="https://..." autocomplete="off">
 
-  <label>원하는 코드 (선택)</label>
-  <div class="row"><span id="host"></span><input id="code" placeholder="비우면 자동 생성" autocomplete="off"></div>
+  <label>짧은 주소 · 원하는 코드 (선택)</label>
+  <div class="row">
+    <div class="dd" id="dd">
+      <button type="button" class="dd-btn" id="ddBtn"><span id="ddLabel">my.ggm.kr/</span><svg width="12" height="8" viewBox="0 0 12 8"><path d="M1 1l5 5 5-5" stroke="#38bdf8" stroke-width="2" fill="none"/></svg></button>
+      <div class="dd-menu">
+        <div class="dd-item on" data-v="https://my.ggm.kr/"><span>my.ggm.kr/</span><svg class="ck" width="16" height="12" viewBox="0 0 16 12"><path d="M1 6l5 5L15 1" stroke="#38bdf8" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+        <div class="dd-item" data-v="https://mylink.ggm.kr/"><span>mylink.ggm.kr/</span><svg class="ck" width="16" height="12" viewBox="0 0 16 12"><path d="M1 6l5 5L15 1" stroke="#38bdf8" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+      </div>
+    </div>
+    <input id="code" placeholder="비우면 자동" autocomplete="off">
+  </div>
 
   <button id="go">단축하기</button>
   <div id="err"></div>
@@ -60,8 +82,16 @@ async function api(path, body) {
 
 <script>
 const $ = (id) => document.getElementById(id);
-const SHORT = "https://my.ggm.kr/"; // 짧은 링크 주소
-$("host").textContent = SHORT.replace("https://", "");
+let domain = "https://my.ggm.kr/";
+const getDomain = () => domain;
+$("ddBtn").onclick = (e) => { e.stopPropagation(); $("dd").classList.toggle("open"); };
+document.querySelectorAll(".dd-item").forEach((it) => (it.onclick = () => {
+  domain = it.dataset.v;
+  $("ddLabel").textContent = it.textContent;
+  document.querySelectorAll(".dd-item").forEach((x) => x.classList.toggle("on", x === it));
+  $("dd").classList.remove("open");
+}));
+document.addEventListener("click", () => $("dd").classList.remove("open"));
 
 $("go").onclick = async () => {
   $("err").textContent = "";
@@ -73,7 +103,7 @@ $("go").onclick = async () => {
   $("go").textContent = "만드는 중...";
   try {
     const data = await api("/create", { url, code });
-    const short = SHORT + data.code;
+    const short = getDomain() + data.code;
     $("short").textContent = short;
     $("short").href = short;
     $("qr").innerHTML = "";
