@@ -3,8 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<link rel="icon" href="/favicon.svg" type="image/svg+xml">
-<link rel="icon" href="/favicon.ico" sizes="any">
+<link rel="icon" href="/favicon.ico">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <title>관리자</title>
 <script>
@@ -67,7 +66,7 @@ async function load() {
   $("count").textContent = "전체 " + rows.length + "개";
   $("list").innerHTML = rows.map((r) => `
     <tr>
-      <td><a href="/${esc(r.code)}" target="_blank">${esc(r.code)}</a></td>
+      <td><a href="https://my.ggm.kr/${esc(r.code)}" target="_blank">${esc(r.code)}</a></td>
       <td>${esc(r.url)}</td>
       <td>${r.clicks}</td>
       <td><button class="del" data-code="${esc(r.code)}">삭제</button></td>
