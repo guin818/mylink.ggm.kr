@@ -19,7 +19,7 @@ function notFound() {
   const code = decodeURIComponent(location.pathname.replace(/^\/+|\/+$/g, ""));
   if (!code) return notFound();
   try {
-    const res = await fetch(API + "/get?code=" + encodeURIComponent(code));
+    const res = await fetch(API + "/get?domain=" + encodeURIComponent(location.hostname) + "&code=" + encodeURIComponent(code));
     const data = await res.json();
     if (res.ok && data.url) location.replace(data.url);
     else notFound();
