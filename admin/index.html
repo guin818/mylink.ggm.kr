@@ -15,7 +15,6 @@ async function api(path, body) {
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
     const err = new Error(data.error || "오류가 났어요");
-    err.data = data;
     err.status = res.status;
     throw err;
   }
@@ -36,16 +35,22 @@ async function api(path, body) {
 
   .alert { display:none; background:#450a0a; border:1px solid #ef4444; color:#fecaca; border-radius:12px; padding:16px; margin:16px 0; }
   .alert b { color:#fff; font-size:17px; }
-  .alert small { display:block; margin-top:6px; color:#fca5a5; word-break:break-all; }
 
-  .dbbox { background:#1e293b; border:1px solid #334155; border-radius:12px; padding:16px; margin:16px 0; }
-  .dbbox .cur { font-size:13px; color:#94a3b8; word-break:break-all; }
-  .dbbox .cur b { color:#38bdf8; }
-  .dbbox summary { cursor:pointer; font-weight:700; margin-top:10px; }
-  .dbform { display:grid; gap:8px; margin-top:12px; }
-  .dbform input { width:100%; box-sizing:border-box; }
-  .dbform label { font-size:13px; color:#94a3b8; display:flex; align-items:center; gap:6px; }
-  .dbform label input { width:auto; }
+  .box { background:#1e293b; border:1px solid #334155; border-radius:12px; padding:16px; margin:16px 0; }
+  .box h3 { margin:0 0 10px; font-size:16px; }
+  .db { display:flex; align-items:center; gap:10px; padding:10px 0; border-bottom:1px solid #334155; }
+  .db:last-of-type { border-bottom:0; }
+  .db .info { flex:1; min-width:0; }
+  .db .u { font-size:13px; word-break:break-all; }
+  .db .m { font-size:12px; color:#94a3b8; margin-top:3px; }
+  .badge { font-size:12px; font-weight:700; padding:3px 8px; border-radius:99px; white-space:nowrap; }
+  .b-ok { background:#052e16; color:#4ade80; }
+  .b-quota { background:#450a0a; color:#f87171; }
+  .b-down { background:#422006; color:#fbbf24; }
+  .b-new { background:#0c2a3d; color:#38bdf8; }
+  .rm { background:#334155; color:#e2e8f0; padding:6px 10px; font-size:13px; }
+  .add { display:grid; gap:8px; margin-top:14px; }
+  .add input { width:100%; box-sizing:border-box; }
   #dbMsg { font-size:14px; min-height:18px; }
   .ok { color:#4ade80; } .bad { color:#f87171; }
 </style>
@@ -60,37 +65,33 @@ async function api(path, body) {
 
   <div id="panel" style="display:none">
     <div class="alert" id="alert">
-      <b id="alertTitle">⚠️ DB 한도가 다 찼어요</b>
-      <div>지금 DB로는 링크를 만들거나 열 수 없어요. 아래에서 새 Turso DB를 연결하세요.</div>
-      <small id="alertMsg"></small>
+      <b>⚠️ 새 링크를 저장할 DB가 없어요</b>
+      <div>모든 DB가 한도 초과이거나 연결이 안 돼요. 아래에서 새 DB를 추가하세요. (기존 링크는 읽을 수 있으면 계속 작동해요)</div>
     </div>
 
-    <div class="dbbox">
-      <div class="cur">지금 쓰는 DB: <b id="curDb">-</b></div>
-      <details id="dbDetails">
-        <summary>🔄 새 DB 연결하기</summary>
-        <div class="dbform">
-          <input id="newUrl" placeholder="libsql://새이름-아이디.aws-ap-southeast-1.turso.io" autocomplete="off">
-          <input id="newToken" type="password" placeholder="새 DB 토큰" autocomplete="off">
-          <label><input type="checkbox" id="copy" checked> 지금 DB의 링크도 새 DB로 옮기기 (읽을 수 있을 때만)</label>
-          <button id="connect">연결하기</button>
-          <div id="dbMsg"></div>
-        </div>
-      </details>
+    <div class="box">
+      <h3>🗄️ 연결된 DB</h3>
+      <div id="dbList"></div>
+      <div class="add">
+        <b style="font-size:14px">➕ DB 추가</b>
+        <input id="newUrl" placeholder="libsql://새이름-아이디.aws-ap-southeast-1.turso.io" autocomplete="off">
+        <input id="newToken" type="password" placeholder="새 DB 토큰" autocomplete="off">
+        <button id="addDb">추가하기</button>
+        <div id="dbMsg"></div>
+      </div>
     </div>
 
-    <div id="listBox">
-      <p id="count"></p>
-      <table>
-        <thead><tr><th>주소</th><th>코드</th><th>원래 주소</th><th>클릭</th><th></th></tr></thead>
-        <tbody id="list"></tbody>
-      </table>
-    </div>
+    <p id="count"></p>
+    <table>
+      <thead><tr><th>주소</th><th>코드</th><th>원래 주소</th><th>클릭</th><th></th></tr></thead>
+      <tbody id="list"></tbody>
+    </table>
   </div>
 </div>
 <script>
 const $ = (id) => document.getElementById(id);
-const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;" }[c]));
+const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;" }[c]));
+const STATUS = { ok: ["정상", "b-ok"], quota: ["한도 초과", "b-quota"], down: ["연결 안 됨", "b-down"] };
 
 let PW = "";
 
@@ -98,83 +99,85 @@ $("enter").onclick = async () => {
   PW = $("pw").value;
   try {
     await load();
-    showPanel();
+    $("login").style.display = "none";
+    $("panel").style.display = "block";
   } catch (e) {
-    if (e.status === 401) return alert(e.message);
-    showPanel(); // DB 고장이어도 관리자 화면은 열어서 새 DB 연결할 수 있게
+    alert(e.message);
   }
 };
 $("pw").onkeydown = (e) => { if (e.key === "Enter") $("enter").click(); };
 
-function showPanel() {
-  $("login").style.display = "none";
-  $("panel").style.display = "block";
-}
-
-function showDbDown(data) {
-  $("alert").style.display = "block";
-  $("alertTitle").textContent = data.quota ? "⚠️ DB 한도가 다 찼어요" : "⚠️ DB에 연결이 안 돼요";
-  $("alertMsg").textContent = "오류 내용: " + (data.error || "");
-  if (data.db) $("curDb").textContent = data.db;
-  $("dbDetails").open = true;
-  $("listBox").style.display = "none";
-}
-
 async function load() {
-  let data;
-  try {
-    data = await api("/admin/list", { password: PW });
-  } catch (e) {
-    if (e.data && e.data.dbDown) showDbDown(e.data);
-    throw e;
-  }
-  $("listBox").style.display = "block";
-  if (data.warn) {
-    showDbDown({ ...data.warn, db: data.db });
-    $("listBox").style.display = "block"; // 읽기는 되니까 목록은 보여 주기
-  } else {
-    $("alert").style.display = "none";
-  }
-  $("curDb").textContent = data.db || "-";
+  const data = await api("/admin/list", { password: PW });
+
+  // DB 목록
+  const dbs = data.dbs;
+  const writable = dbs.filter((d) => d.status === "ok");
+  const saveTo = writable.length ? writable[writable.length - 1].index : -1;
+  $("alert").style.display = saveTo < 0 ? "block" : "none";
+  $("dbList").innerHTML = dbs.map((d) => {
+    const [label, cls] = STATUS[d.status] || STATUS.down;
+    return `
+    <div class="db">
+      <div class="info">
+        <div class="u">${d.index + 1}. ${esc(d.url)}</div>
+        <div class="m">링크 ${d.count}개${d.main ? " · 기본 DB (Secret)" : ""}${d.error ? " · " + esc(d.error) : ""}</div>
+      </div>
+      ${d.index === saveTo ? '<span class="badge b-new">저장 중</span>' : ""}
+      <span class="badge ${cls}">${label}</span>
+      ${d.main ? "" : `<button class="rm" data-url="${esc(d.url)}">끊기</button>`}
+    </div>`;
+  }).join("");
+  document.querySelectorAll(".rm").forEach((b) => (b.onclick = async () => {
+    if (!confirm("이 DB 연결을 끊을까요?\n" + b.dataset.url + "\n\n(DB 안의 링크는 지워지지 않지만, 끊으면 그 링크들은 열리지 않아요)")) return;
+    try {
+      await api("/admin/db/remove", { password: PW, url: b.dataset.url });
+      load();
+    } catch (e) { alert(e.message); }
+  }));
+
+  // 링크 목록
   const rows = data.links;
   $("count").textContent = "전체 " + rows.length + "개";
-  $("list").innerHTML = rows.map((r) => `
+  $("list").innerHTML = rows.map((r) => {
+    const dom = r.domain === "*" ? "모든 주소" : r.domain;
+    const href = r.domain === "*" ? "https://my.ggm.kr/" + r.code : "https://" + r.domain + "/" + r.code;
+    return `
     <tr>
-      <td>${esc(r.domain)}</td>
-      <td><a href="https://${esc(r.domain)}/${esc(r.code)}" target="_blank">${esc(r.code)}</a></td>
+      <td>${esc(dom)}</td>
+      <td><a href="${esc(href)}" target="_blank">${esc(r.code)}</a></td>
       <td>${esc(r.url)}</td>
-      <td>${r.clicks}</td>
+      <td>${esc(r.clicks)}</td>
       <td><button class="del" data-domain="${esc(r.domain)}" data-code="${esc(r.code)}">삭제</button></td>
-    </tr>`).join("");
+    </tr>`;
+  }).join("");
   document.querySelectorAll(".del").forEach((b) => (b.onclick = async () => {
     if (!confirm(b.dataset.domain + "/" + b.dataset.code + " 링크를 지울까요?")) return;
     try {
       await api("/admin/delete", { password: PW, domain: b.dataset.domain, code: b.dataset.code });
-      load().catch(() => {});
+      load();
     } catch (e) { alert(e.message); }
   }));
 }
 
-$("connect").onclick = async () => {
+$("addDb").onclick = async () => {
   const url = $("newUrl").value.trim();
   const token = $("newToken").value.trim();
   if (!url || !token) return ($("dbMsg").innerHTML = '<span class="bad">주소와 토큰을 다 넣어 주세요.</span>');
-  if (!confirm("이 DB로 바꿀까요?\n" + url)) return;
-  $("connect").disabled = true;
-  $("connect").textContent = "연결하는 중...";
+  $("addDb").disabled = true;
+  $("addDb").textContent = "연결하는 중...";
   $("dbMsg").textContent = "";
   try {
-    const r = await api("/admin/db", { password: PW, url, token, copy: $("copy").checked });
-    let msg = "✅ 새 DB로 바꿨어요. ";
-    if ($("copy").checked) msg += r.moveError ? "(예전 링크는 못 옮겼어요: " + r.moveError + ")" : "링크 " + r.moved + "개를 옮겼어요.";
-    $("dbMsg").innerHTML = '<span class="ok">' + esc(msg) + "</span>";
+    await api("/admin/db/add", { password: PW, url, token });
+    $("dbMsg").innerHTML = '<span class="ok">✅ DB를 추가했어요. 이제 새 링크는 이 DB에 저장돼요.</span>';
+    $("newUrl").value = "";
     $("newToken").value = "";
-    await load().catch(() => {});
+    await load();
   } catch (e) {
     $("dbMsg").innerHTML = '<span class="bad">' + esc(e.message) + "</span>";
   }
-  $("connect").disabled = false;
-  $("connect").textContent = "연결하기";
+  $("addDb").disabled = false;
+  $("addDb").textContent = "추가하기";
 };
 </script>
 </body>
