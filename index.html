@@ -27,9 +27,11 @@ async function api(path, body) {
   label { display:block; font-size:13px; color:#94a3b8; margin:14px 0 6px; }
   input { width:100%; padding:13px; border-radius:10px; border:1px solid #334155; background:#0f172a; color:#e2e8f0; font-size:16px; }
   .row { display:flex; align-items:center; gap:6px; }
-  .row input { flex:1; min-width:0; }
+  .row input { padding-left:10px; padding-right:8px; }
+  .row input { flex:1; min-width:0; padding-left:10px; padding-right:8px; }
+  .row input::placeholder { font-size:14px; }
   .dd { position:relative; flex:none; }
-  .dd-btn { width:auto; margin:0; display:flex; align-items:center; gap:8px; padding:13px 12px; border-radius:10px; border:1px solid #334155; background:#0f172a; color:#38bdf8; font-size:16px; font-weight:700; }
+  .dd-btn { width:auto; margin:0; display:flex; align-items:center; gap:6px; padding:13px 10px; border-radius:10px; border:1px solid #334155; background:#0f172a; color:#38bdf8; font-size:16px; font-weight:700; }
   .dd-btn svg { transition:transform .2s; }
   .dd.open .dd-btn { border-color:#38bdf8; }
   .dd.open .dd-btn svg { transform:rotate(180deg); }
@@ -65,6 +67,9 @@ async function api(path, body) {
       <div class="dd-menu">
         <div class="dd-item on" data-v="https://my.ggm.kr/"><span>my.ggm.kr/</span><svg class="ck" width="16" height="12" viewBox="0 0 16 12"><path d="M1 6l5 5L15 1" stroke="#38bdf8" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
         <div class="dd-item" data-v="https://mylink.ggm.kr/"><span>mylink.ggm.kr/</span><svg class="ck" width="16" height="12" viewBox="0 0 16 12"><path d="M1 6l5 5L15 1" stroke="#38bdf8" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+        <div class="dd-item" data-v="https://link.ggm.kr/"><span>link.ggm.kr/</span><svg class="ck" width="16" height="12" viewBox="0 0 16 12"><path d="M1 6l5 5L15 1" stroke="#38bdf8" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+        <div class="dd-item" data-v="https://snap.ggm.kr/"><span>snap.ggm.kr/</span><svg class="ck" width="16" height="12" viewBox="0 0 16 12"><path d="M1 6l5 5L15 1" stroke="#38bdf8" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+        <div class="dd-item" data-v="https://short.ggm.kr/"><span>short.ggm.kr/</span><svg class="ck" width="16" height="12" viewBox="0 0 16 12"><path d="M1 6l5 5L15 1" stroke="#38bdf8" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
       </div>
     </div>
     <input id="code" placeholder="비우면 자동" autocomplete="off">
@@ -102,7 +107,7 @@ $("go").onclick = async () => {
   $("go").disabled = true;
   $("go").textContent = "만드는 중...";
   try {
-    const data = await api("/create", { url, code });
+    const data = await api("/create", { url, code, domain: getDomain() });
     const short = getDomain() + data.code;
     $("short").textContent = short;
     $("short").href = short;
