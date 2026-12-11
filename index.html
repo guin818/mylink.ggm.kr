@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="icon" href="/favicon.ico">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<title>링크 단축기</title>
+<script>
+const API = "https://mylink.gim135587.workers.dev"; // Cloudflare Worker 주소
+async function api(path, body) {
+  const res = await fetch(API + path, body
+    ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }
+    : {});
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || "오류가 났어요");
+  return data;
+}
+</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<style>
+  * { box-sizing:border-box; }
+  body { font-family: -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif; background:#0f172a; color:#e2e8f0; margin:0; padding:24px 16px; }
+  .card { max-width:480px; margin:40px auto; background:#1e293b; border-radius:16px; padding:28px; box-shadow:0 10px 30px rgba(0,0,0,.4); }
+  h1 { margin:0 0 6px; font-size:26px; }
+  .sub { color:#94a3b8; margin:0 0 22px; font-size:14px; }
+  label { display:block; font-size:13px; color:#94a3b8; margin:14px 0 6px; }
+  input { width:100%; padding:13px; border-radius:10px; border:1px solid #334155; background:#0f172a; color:#e2e8f0; font-size:16px; }
+  .row { display:flex; align-items:center; gap:6px; }
+  .row span { color:#64748b; font-size:14px; white-space:nowrap; }
+  button { width:100%; margin-top:20px; padding:14px; border:0; border-radius:10px; background:#38bdf8; color:#0f172a; font-size:16px; font-weight:700; cursor:pointer; }
+  button:disabled { opacity:.5; }
+  #result { display:none; margin-top:22px; text-align:center; }
+  #short { display:block; word-break:break-all; font-size:18px; color:#38bdf8; margin-bottom:10px; }
+  #copy { background:#334155; color:#e2e8f0; margin-top:0; }
+  #qr { display:inline-block; background:#fff; padding:10px; border-radius:10px; margin-top:16px; }
+  #err { color:#f87171; font-size:14px; margin-top:12px; min-height:18px; }
+</style>
+</head>
+<body>
+<div class="card">
+  <h1>🔗 링크 단축기</h1>
+  <p class="sub">긴 주소를 짧게 바꿔 드려요</p>
+
+  <label>긴 주소</label>
+  <input id="url" placeholder="https://..." autocomplete="off">
+
+  <label>원하는 코드 (선택)</label>
+  <div class="row"><span id="host"></span><input id="code" placeholder="비우면 자동 생성" autocomplete="off"></div>
+
+  <button id="go">단축하기</button>
+  <div id="err"></div>
+
+  <div id="result">
+    <a id="short" target="_blank"></a>
+    <button id="copy">복사하기</button>
+    <div id="qr"></div>
+  </div>
+</div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+$("host").textContent = location.host + "/";
+
+$("go").onclick = async () => {
+  $("err").textContent = "";
+  const url = $("url").value.trim();
+  const code = $("code").value.trim();
+  if (!url) return ($("err").textContent = "주소를 입력하세요.");
+
+  $("go").disabled = true;
+  $("go").textContent = "만드는 중...";
+  try {
+    const data = await api("/create", { url, code });
+    const short = location.origin + "/" + data.code;
+    $("short").textContent = short;
+    $("short").href = short;
+    $("qr").innerHTML = "";
+    new QRCode($("qr"), { text: short, width: 180, height: 180 });
+    $("result").style.display = "block";
+  } catch (e) {
+    $("err").textContent = e.message;
+  }
+  $("go").disabled = false;
+  $("go").textContent = "단축하기";
+};
+
+$("copy").onclick = () => {
+  navigator.clipboard.writeText($("short").textContent);
+  $("copy").textContent = "복사됨 ✓";
+  setTimeout(() => ($("copy").textContent = "복사하기"), 1500);
+};
+</script>
+</body>
+</html>
