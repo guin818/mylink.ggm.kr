@@ -60,7 +60,8 @@ async function api(path, body) {
 
 <script>
 const $ = (id) => document.getElementById(id);
-$("host").textContent = location.host + "/";
+const SHORT = "https://my.ggm.kr/"; // 짧은 링크 주소
+$("host").textContent = SHORT.replace("https://", "");
 
 $("go").onclick = async () => {
   $("err").textContent = "";
@@ -72,7 +73,7 @@ $("go").onclick = async () => {
   $("go").textContent = "만드는 중...";
   try {
     const data = await api("/create", { url, code });
-    const short = location.origin + "/" + data.code;
+    const short = SHORT + data.code;
     $("short").textContent = short;
     $("short").href = short;
     $("qr").innerHTML = "";
