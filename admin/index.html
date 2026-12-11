@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/favicon.ico" sizes="any">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<title>관리자</title>
+<script>
+const API = "https://mylink.gim135587.workers.dev"; // Cloudflare Worker 주소
+async function api(path, body) {
+  const res = await fetch(API + path, body
+    ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }
+    : {});
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || "오류가 났어요");
+  return data;
+}
+</script>
+<style>
+  body { font-family: -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif; background:#0f172a; color:#e2e8f0; margin:0; padding:20px; }
+  .wrap { max-width:800px; margin:0 auto; }
+  input, button { padding:10px 14px; border-radius:8px; border:1px solid #334155; background:#1e293b; color:#e2e8f0; font-size:15px; }
+  button { cursor:pointer; background:#38bdf8; color:#0f172a; border:0; font-weight:700; }
+  .del { background:#ef4444; color:#fff; padding:6px 10px; }
+  table { width:100%; border-collapse:collapse; margin-top:16px; font-size:14px; }
+  th, td { padding:10px 8px; border-bottom:1px solid #334155; text-align:left; word-break:break-all; }
+  th { color:#94a3b8; }
+  a { color:#38bdf8; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>🔐 링크 관리</h1>
+  <div id="login">
+    <input id="pw" type="password" placeholder="비밀번호">
+    <button id="enter">들어가기</button>
+  </div>
+  <div id="panel" style="display:none">
+    <p id="count"></p>
+    <table>
+      <thead><tr><th>코드</th><th>원래 주소</th><th>클릭</th><th></th></tr></thead>
+      <tbody id="list"></tbody>
+    </table>
+  </div>
+</div>
+<script>
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;" }[c]));
+
+let PW = "";
+
+$("enter").onclick = async () => {
+  PW = $("pw").value;
+  try {
+    await load();
+    $("login").style.display = "none";
+    $("panel").style.display = "block";
+  } catch (e) {
+    alert(e.message);
+  }
+};
+
+async function load() {
+  const rows = (await api("/admin/list", { password: PW })).links;
+  $("count").textContent = "전체 " + rows.length + "개";
+  $("list").innerHTML = rows.map((r) => `
+    <tr>
+      <td><a href="/${esc(r.code)}" target="_blank">${esc(r.code)}</a></td>
+      <td>${esc(r.url)}</td>
+      <td>${r.clicks}</td>
+      <td><button class="del" data-code="${esc(r.code)}">삭제</button></td>
+    </tr>`).join("");
+  document.querySelectorAll(".del").forEach((b) => (b.onclick = async () => {
+    if (!confirm(b.dataset.code + " 링크를 지울까요?")) return;
+    try {
+      await api("/admin/delete", { password: PW, code: b.dataset.code });
+      load();
+    } catch (e) { alert(e.message); }
+  }));
+}
+</script>
+</body>
+</html>
