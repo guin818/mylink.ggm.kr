@@ -37,7 +37,12 @@ async function api(path, body) {
   .alert b { color:#fff; font-size:17px; }
 
   .box { background:#1e293b; border:1px solid #334155; border-radius:12px; padding:16px; margin:16px 0; }
-  .box h3 { margin:0 0 10px; font-size:16px; }
+  .box summary { list-style:none; cursor:pointer; display:flex; align-items:center; gap:8px; font-size:16px; font-weight:700; }
+  .box summary::-webkit-details-marker { display:none; }
+  .box summary::after { content:""; margin-left:auto; width:8px; height:8px; border-right:2px solid #38bdf8; border-bottom:2px solid #38bdf8; transform:rotate(45deg); transition:transform .2s; }
+  .box[open] summary::after { transform:rotate(-135deg); }
+  .box[open] summary { margin-bottom:10px; }
+  #dbSum { font-size:13px; font-weight:400; color:#94a3b8; }
   .db { display:flex; align-items:center; gap:10px; padding:10px 0; border-bottom:1px solid #334155; }
   .db:last-of-type { border-bottom:0; }
   .db .info { flex:1; min-width:0; }
@@ -69,8 +74,8 @@ async function api(path, body) {
       <div>모든 DB가 한도 초과이거나 연결이 안 돼요. 아래에서 새 DB를 추가하세요. (기존 링크는 읽을 수 있으면 계속 작동해요)</div>
     </div>
 
-    <div class="box">
-      <h3>🗄️ 연결된 DB</h3>
+    <details class="box" id="dbBox">
+      <summary><span>🗄️ 연결된 DB</span><span id="dbSum"></span></summary>
       <div id="dbList"></div>
       <div class="add">
         <b style="font-size:14px">➕ DB 추가</b>
@@ -79,7 +84,7 @@ async function api(path, body) {
         <button id="addDb">추가하기</button>
         <div id="dbMsg"></div>
       </div>
-    </div>
+    </details>
 
     <p id="count"></p>
     <table>
@@ -115,6 +120,9 @@ async function load() {
   const writable = dbs.filter((d) => d.status === "ok");
   const saveTo = writable.length ? writable[writable.length - 1].index : -1;
   $("alert").style.display = saveTo < 0 ? "block" : "none";
+  const bad = dbs.filter((d) => d.status !== "ok").length;
+  $("dbSum").textContent = dbs.length + "개" + (bad ? " · ⚠️ " + bad + "개 문제" : " · 모두 정상");
+  if (saveTo < 0) $("dbBox").open = true; // 저장할 DB가 없으면 자동으로 펼치기
   $("dbList").innerHTML = dbs.map((d) => {
     const [label, cls] = STATUS[d.status] || STATUS.down;
     return `
