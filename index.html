@@ -13,7 +13,7 @@ async function api(path, body) {
     ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }
     : {});
   const data = await res.json();
-  if (!res.ok) throw new Error(data.error || "오류가 났어요");
+  if (!res.ok) throw Object.assign(new Error(data.error || "오류가 났어요"), { expired: !!data.expired });
   return data;
 }
 </script>
@@ -50,9 +50,49 @@ async function api(path, body) {
   #copy { background:#334155; color:#e2e8f0; margin-top:0; }
   #qr { display:inline-block; background:#fff; padding:10px; border-radius:10px; margin-top:16px; }
   #err { color:#f87171; font-size:14px; margin-top:12px; min-height:18px; }
+
+  /* 상단 바 */
+  .top { max-width:480px; margin:0 auto; display:flex; align-items:center; justify-content:space-between; gap:10px; }
+  .top button { width:auto; margin:0; }
+  .icon-btn { width:44px !important; height:44px; padding:0; border-radius:12px; background:#1e293b; border:1px solid #334155; display:flex; align-items:center; justify-content:center; }
+  .icon-btn:active { background:#334155; }
+  .login-btn { display:flex; align-items:center; gap:8px; padding:0 14px 0 6px; height:44px; border-radius:12px; background:#03c75a; color:#fff; font-size:15px; }
+  .login-btn .n { width:30px; height:30px; display:flex; align-items:center; justify-content:center; font-weight:900; font-size:17px; font-family:Arial, sans-serif; }
+  .user-btn { display:flex; align-items:center; gap:8px; padding:0 12px 0 5px; height:44px; border-radius:12px; background:#1e293b; border:1px solid #334155; color:#e2e8f0; font-size:14px; max-width:200px; }
+  .user-btn img, .user-btn .ph { width:32px; height:32px; border-radius:50%; object-fit:cover; flex:none; background:#03c75a; color:#fff; display:flex; align-items:center; justify-content:center; font-weight:700; }
+  .user-btn span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .card { margin-top:16px; }
+
+  /* 내 단축 링크 */
+  .sheet-bg { position:fixed; inset:0; background:rgba(2,6,23,.7); display:none; z-index:50; }
+  .sheet-bg.show { display:block; animation:fade .2s; }
+  @keyframes fade { from { opacity:0; } }
+  .sheet { position:absolute; left:0; right:0; bottom:0; max-width:520px; margin:0 auto; max-height:85vh; display:flex; flex-direction:column; background:#1e293b; border-radius:18px 18px 0 0; border:1px solid #334155; border-bottom:0; animation:up .25s ease-out; }
+  @keyframes up { from { transform:translateY(40px); opacity:0; } }
+  .sheet-head { display:flex; align-items:center; justify-content:space-between; padding:18px 18px 8px; }
+  .sheet-head h2 { margin:0; font-size:19px; }
+  .sheet-head button { width:36px; height:36px; margin:0; padding:0; border-radius:10px; background:#334155; color:#e2e8f0; font-size:18px; }
+  .sheet-note { margin:0 18px 8px; font-size:13px; color:#94a3b8; }
+  .sheet-list { overflow-y:auto; padding:4px 12px 24px; }
+  .lk { background:#0f172a; border:1px solid #334155; border-radius:12px; padding:12px; margin-top:8px; }
+  .lk-top { display:flex; align-items:center; gap:8px; }
+  .lk-short { flex:1; min-width:0; color:#38bdf8; font-weight:700; font-size:16px; text-decoration:none; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .lk-top button { width:auto; margin:0; padding:7px 10px; font-size:13px; border-radius:8px; background:#334155; color:#e2e8f0; flex:none; }
+  .lk-top .lk-del { background:#3f1d1d; color:#fca5a5; }
+  .lk-url { margin-top:6px; font-size:13px; color:#94a3b8; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .lk-meta { margin-top:4px; font-size:12px; color:#64748b; }
+  .empty { text-align:center; color:#64748b; padding:40px 0; font-size:14px; }
+  .toast { position:fixed; left:50%; bottom:28px; transform:translateX(-50%); background:#334155; color:#e2e8f0; padding:10px 16px; border-radius:10px; font-size:14px; z-index:60; display:none; max-width:90%; text-align:center; }
 </style>
 </head>
 <body>
+<div class="top">
+  <button class="icon-btn" id="listBtn" aria-label="내 단축 링크">
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#38bdf8" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+  </button>
+  <div id="auth"></div>
+</div>
+
 <div class="card">
   <h1>🔗 링크 단축기</h1>
   <p class="sub">긴 주소를 짧게 바꿔 드려요</p>
@@ -85,6 +125,15 @@ async function api(path, body) {
   </div>
 </div>
 
+<div class="sheet-bg" id="sheetBg">
+  <div class="sheet" id="sheet">
+    <div class="sheet-head"><h2>🔗 내 단축 링크</h2><button id="sheetClose" aria-label="닫기">✕</button></div>
+    <p class="sheet-note" id="sheetNote"></p>
+    <div class="sheet-list" id="sheetList"></div>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+
 <script>
 const $ = (id) => document.getElementById(id);
 let domain = "https://my.ggm.kr/";
@@ -107,7 +156,7 @@ $("go").onclick = async () => {
   $("go").disabled = true;
   $("go").textContent = "만드는 중...";
   try {
-    const data = await api("/create", { url, code, domain: getDomain() });
+    const data = await api("/create", { url, code, domain: getDomain(), ...ident() });
     const short = getDomain() + data.code;
     $("short").textContent = short;
     $("short").href = short;
@@ -116,6 +165,7 @@ $("go").onclick = async () => {
     $("result").style.display = "block";
   } catch (e) {
     $("err").textContent = e.message;
+    if (e.expired) setLoggedOut();
   }
   $("go").disabled = false;
   $("go").textContent = "단축하기";
@@ -126,6 +176,162 @@ $("copy").onclick = () => {
   $("copy").textContent = "복사됨 ✓";
   setTimeout(() => ($("copy").textContent = "복사하기"), 1500);
 };
+// ===== 기기 키 / 로그인 =====
+const store = {
+  get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
+  set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} },
+  del(k) { try { localStorage.removeItem(k); } catch (e) {} },
+};
+function rand(n) {
+  const c = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
+  return [...crypto.getRandomValues(new Uint8Array(n))].map((b) => c[b % c.length]).join("");
+}
+let device = store.get("mylink_device");
+if (!device) { device = rand(32); store.set("mylink_device", device); }
+let session = store.get("mylink_session");
+let user = null;
+try { user = JSON.parse(store.get("mylink_user") || "null"); } catch (e) {}
+const ident = () => (session ? { session } : { device });
+const esc = (t) => String(t ?? "").replace(/[&<>"]/g, (c) => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;" }[c]));
+
+function toast(msg) {
+  const t = $("toast");
+  t.textContent = msg;
+  t.style.display = "block";
+  clearTimeout(t._h);
+  t._h = setTimeout(() => (t.style.display = "none"), 2200);
+}
+
+function renderAuth() {
+  if (session && user) {
+    const pic = user.img ? `<img src="${esc(user.img)}" alt="">` : `<div class="ph">${esc((user.nick || "N")[0])}</div>`;
+    $("auth").innerHTML = `<button class="user-btn" id="userBtn">${pic}<span>${esc(user.nick)}</span></button>`;
+    $("userBtn").onclick = async () => {
+      if (!confirm(user.nick + " 님, 로그아웃할까요?")) return;
+      api("/auth/logout", { session }).catch(() => {});
+      setLoggedOut();
+      toast("로그아웃했어요");
+    };
+  } else {
+    $("auth").innerHTML = `<button class="login-btn" id="loginBtn"><span class="n">N</span>로그인</button>`;
+    $("loginBtn").onclick = startLogin;
+  }
+}
+
+function setLoggedOut() {
+  session = null; user = null;
+  store.del("mylink_session"); store.del("mylink_user");
+  renderAuth();
+}
+
+async function startLogin() {
+  try {
+    const cfg = await api("/auth/config");
+    const state = rand(20);
+    try { sessionStorage.setItem("mylink_state", state); } catch (e) {}
+    location.href = "https://nid.naver.com/oauth2.0/authorize?response_type=code"
+      + "&client_id=" + encodeURIComponent(cfg.clientId)
+      + "&redirect_uri=" + encodeURIComponent(cfg.redirect)
+      + "&state=" + encodeURIComponent(state);
+  } catch (e) {
+    toast(e.message);
+  }
+}
+
+// 네이버에서 돌아왔을 때 (?code=...&state=...)
+async function finishLogin() {
+  const q = new URLSearchParams(location.search);
+  if (!q.has("code") && !q.has("error")) return;
+  history.replaceState(null, "", location.pathname);
+  if (q.has("error")) return toast("로그인을 취소했어요");
+  let saved = null;
+  try { saved = sessionStorage.getItem("mylink_state"); sessionStorage.removeItem("mylink_state"); } catch (e) {}
+  if (saved && saved !== q.get("state")) return toast("로그인 확인에 실패했어요. 다시 시도해 주세요.");
+  try {
+    const r = await api("/auth/login", { code: q.get("code"), state: q.get("state"), device });
+    session = r.session;
+    user = { nick: r.nick, img: r.img };
+    store.set("mylink_session", session);
+    store.set("mylink_user", JSON.stringify(user));
+    renderAuth();
+    toast(user.nick + " 님, 반가워요!");
+  } catch (e) {
+    toast(e.message);
+  }
+}
+
+// 로그인 유지 확인 (30일 지나면 끝)
+async function checkSession() {
+  if (!session) return;
+  try {
+    const r = await api("/auth/me", { session });
+    user = { nick: r.nick, img: r.img };
+    store.set("mylink_user", JSON.stringify(user));
+    renderAuth();
+  } catch (e) {
+    if (e.expired || /로그인/.test(e.message)) { setLoggedOut(); toast("로그인이 끝났어요. 다시 로그인해 주세요."); }
+  }
+}
+
+// ===== 내 단축 링크 =====
+function openSheet() {
+  $("sheetBg").classList.add("show");
+  $("sheetNote").textContent = session
+    ? "네이버 계정으로 만든 링크예요. 어느 기기에서든 볼 수 있어요."
+    : "이 기기에서 만든 링크만 보여요. 네이버로 로그인하면 어느 기기에서든 볼 수 있어요.";
+  loadMine();
+}
+function closeSheet() { $("sheetBg").classList.remove("show"); }
+$("listBtn").onclick = openSheet;
+$("sheetClose").onclick = closeSheet;
+$("sheetBg").onclick = (e) => { if (e.target === $("sheetBg")) closeSheet(); };
+
+async function loadMine() {
+  $("sheetList").innerHTML = '<div class="empty">불러오는 중...</div>';
+  try {
+    const { links } = await api("/mine", ident());
+    if (!links.length) {
+      $("sheetList").innerHTML = '<div class="empty">아직 만든 링크가 없어요</div>';
+      return;
+    }
+    $("sheetList").innerHTML = links.map((l, i) => {
+      const short = "https://" + l.domain + "/" + l.code;
+      const d = l.created ? new Date(l.created) : null;
+      const day = d && !isNaN(d) ? (d.getMonth() + 1) + "월 " + d.getDate() + "일" : "";
+      return `
+      <div class="lk">
+        <div class="lk-top">
+          <a class="lk-short" href="${esc(short)}" target="_blank">${esc(l.domain + "/" + l.code)}</a>
+          <button data-copy="${esc(short)}">복사</button>
+          <button class="lk-del" data-i="${i}">삭제</button>
+        </div>
+        <div class="lk-url">${esc(l.url)}</div>
+        <div class="lk-meta">클릭 ${esc(l.clicks || 0)}${day ? " · " + day : ""}</div>
+      </div>`;
+    }).join("");
+    $("sheetList").querySelectorAll("[data-copy]").forEach((b) => (b.onclick = () => {
+      navigator.clipboard.writeText(b.dataset.copy).then(() => toast("복사했어요"), () => toast(b.dataset.copy));
+    }));
+    $("sheetList").querySelectorAll(".lk-del").forEach((b) => (b.onclick = async () => {
+      const l = links[b.dataset.i];
+      if (!confirm(l.domain + "/" + l.code + " 링크를 지울까요?\n지우면 이 짧은 주소는 더 이상 열리지 않아요.")) return;
+      try {
+        await api("/mine/delete", { domain: l.domain, code: l.code, ...ident() });
+        toast("지웠어요");
+        loadMine();
+      } catch (e) {
+        toast(e.message);
+        if (e.expired) { setLoggedOut(); closeSheet(); }
+      }
+    }));
+  } catch (e) {
+    $("sheetList").innerHTML = '<div class="empty">' + esc(e.message) + "</div>";
+    if (e.expired) setLoggedOut();
+  }
+}
+
+renderAuth();
+finishLogin().then(checkSession);
 </script>
 </body>
 </html>
