@@ -42,7 +42,7 @@ async function api(path, body) {
   .box summary::after { content:""; margin-left:auto; width:8px; height:8px; border-right:2px solid #38bdf8; border-bottom:2px solid #38bdf8; transform:rotate(45deg); transition:transform .2s; }
   .box[open] summary::after { transform:rotate(-135deg); }
   .box[open] summary { margin-bottom:10px; }
-  #dbSum { font-size:13px; font-weight:400; color:#94a3b8; }
+  #dbSum, #setSum { font-size:13px; font-weight:400; color:#94a3b8; }
   .db { display:flex; align-items:center; gap:10px; padding:10px 0; border-bottom:1px solid #334155; }
   .db:last-of-type { border-bottom:0; }
   .db .info { flex:1; min-width:0; }
@@ -56,6 +56,13 @@ async function api(path, body) {
   .rm { background:#334155; color:#e2e8f0; padding:6px 10px; font-size:13px; }
   .add { display:grid; gap:8px; margin-top:14px; }
   .add input { width:100%; box-sizing:border-box; }
+  .setrow label { display:block; font-size:14px; color:#cbd5e1; margin-bottom:8px; }
+  .setline { display:flex; align-items:center; gap:8px; }
+  .setline input { width:90px; text-align:center; font-size:16px; }
+  .setline span { color:#94a3b8; }
+  .setline button { margin-left:auto; }
+  .sethelp { font-size:12px; color:#94a3b8; margin-top:8px; }
+  #setMsg { font-size:14px; min-height:18px; margin-top:6px; }
   #dbMsg { font-size:14px; min-height:18px; }
   .ok { color:#4ade80; } .bad { color:#f87171; }
 </style>
@@ -73,6 +80,16 @@ async function api(path, body) {
       <b>⚠️ 새 링크를 저장할 DB가 없어요</b>
       <div>모든 DB가 한도 초과이거나 연결이 안 돼요. 아래에서 새 DB를 추가하세요. (기존 링크는 읽을 수 있으면 계속 작동해요)</div>
     </div>
+
+    <details class="box" id="setBox">
+      <summary><span>⚙️ 설정</span><span id="setSum"></span></summary>
+      <div class="setrow">
+        <label for="rateMax">같은 사람(IP)이 1분에 만들 수 있는 링크 수</label>
+        <div class="setline"><input id="rateMax" type="number" min="0" max="1000" inputmode="numeric"><span>개</span><button id="rateSave">저장</button></div>
+        <div class="sethelp">0으로 하면 제한이 없어요. 사이트와 API에 똑같이 적용돼요.</div>
+        <div id="setMsg"></div>
+      </div>
+    </details>
 
     <details class="box" id="dbBox">
       <summary><span>🗄️ 연결된 DB</span><span id="dbSum"></span></summary>
@@ -104,6 +121,7 @@ $("enter").onclick = async () => {
   PW = $("pw").value;
   try {
     await load();
+    loadSettings();
     $("login").style.display = "none";
     $("panel").style.display = "block";
   } catch (e) {
@@ -167,6 +185,30 @@ async function load() {
     } catch (e) { alert(e.message); }
   }));
 }
+
+// ===== 설정 =====
+const rateText = (n) => (n > 0 ? "1분에 " + n + "개" : "제한 없음");
+async function loadSettings() {
+  try {
+    const st = await api("/admin/settings", { password: PW });
+    $("rateMax").value = st.rateMax;
+    $("setSum").textContent = rateText(st.rateMax);
+  } catch (e) { $("setSum").textContent = ""; }
+}
+$("rateSave").onclick = async () => {
+  const n = Number($("rateMax").value);
+  $("rateSave").disabled = true;
+  $("setMsg").textContent = "";
+  try {
+    const st = await api("/admin/settings/save", { password: PW, rateMax: n });
+    $("rateMax").value = st.rateMax;
+    $("setSum").textContent = rateText(st.rateMax);
+    $("setMsg").innerHTML = '<span class="ok">✅ 저장했어요. 바로 적용돼요.</span>';
+  } catch (e) {
+    $("setMsg").innerHTML = '<span class="bad">' + esc(e.message) + "</span>";
+  }
+  $("rateSave").disabled = false;
+};
 
 $("addDb").onclick = async () => {
   const url = $("newUrl").value.trim();
