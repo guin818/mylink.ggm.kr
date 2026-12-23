@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="icon" href="/favicon.ico">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<title>링크 단축 API</title>
+<style>
+  * { box-sizing:border-box; }
+  body { font-family: -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif; background:#0f172a; color:#e2e8f0; margin:0; padding:24px 16px 60px; line-height:1.6; }
+  .wrap { max-width:640px; margin:0 auto; }
+  a { color:#38bdf8; }
+  h1 { font-size:26px; margin:10px 0 4px; }
+  .sub { color:#94a3b8; margin:0 0 20px; font-size:14px; }
+  h2 { font-size:18px; margin:28px 0 10px; }
+  .card { background:#1e293b; border:1px solid #334155; border-radius:14px; padding:16px; margin-top:10px; }
+  pre { background:#0f172a; border:1px solid #334155; border-radius:10px; padding:12px; overflow-x:auto; font-size:13px; margin:8px 0; white-space:pre-wrap; word-break:break-all; }
+  code { color:#38bdf8; font-family: ui-monospace, Menlo, Consolas, monospace; }
+  pre code { color:#e2e8f0; }
+  table { width:100%; border-collapse:collapse; font-size:14px; }
+  th, td { text-align:left; padding:9px 6px; border-bottom:1px solid #334155; vertical-align:top; }
+  th { color:#94a3b8; font-weight:400; }
+  .req { color:#f87171; font-size:12px; }
+  .try { display:grid; gap:8px; }
+  .try input, .try select { width:100%; padding:12px; border-radius:10px; border:1px solid #334155; background:#0f172a; color:#e2e8f0; font-size:15px; }
+  .try button { padding:13px; border:0; border-radius:10px; background:#38bdf8; color:#0f172a; font-weight:700; font-size:15px; cursor:pointer; }
+  #out { min-height:20px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <a href="/">← 링크 단축기로</a>
+  <h1>🔗 링크 단축 API</h1>
+  <p class="sub">주소 하나만 불러서 짧은 링크를 받을 수 있어요. API 키가 꼭 필요해요.</p>
+
+  <h2>주소</h2>
+  <pre><code>https://mylink.gim135587.workers.dev/api</code></pre>
+  <p>GET(주소 뒤에 ?로 붙이기)과 POST(JSON) 둘 다 돼요.</p>
+
+  <h2>보낼 값</h2>
+  <div class="card">
+    <table>
+      <tr><th>이름</th><th>설명</th></tr>
+      <tr><td><code>key</code> <span class="req">필수</span></td><td>내 API 키. mylink.ggm.kr에서 로그인 → 프로필 → 🔑 API 키. 만든 링크는 내 목록에 나와요</td></tr>
+      <tr><td><code>url</code> <span class="req">필수</span></td><td>줄일 긴 주소</td></tr>
+      <tr><td><code>domain</code></td><td>짧은 주소: my.ggm.kr(기본), mylink.ggm.kr, link.ggm.kr, snap.ggm.kr, short.ggm.kr</td></tr>
+      <tr><td><code>code</code></td><td>원하는 코드 (영문·숫자·-·_ 1~30자). 비우면 자동</td></tr>
+      <tr><td><code>format</code></td><td><code>text</code>로 하면 짧은 주소 글자만 돌려줘요</td></tr>
+    </table>
+  </div>
+
+  <h2>예시</h2>
+  <p>브라우저 주소창에 넣어도 돼요.</p>
+  <pre><code>https://mylink.gim135587.workers.dev/api?key=내API키&amp;url=naver.com&amp;format=text</code></pre>
+  <p>결과</p>
+  <pre><code>https://my.ggm.kr/aB3dEf</code></pre>
+
+  <p>JSON으로 받기</p>
+  <pre><code>https://mylink.gim135587.workers.dev/api?key=내API키&amp;url=naver.com&amp;domain=snap.ggm.kr&amp;code=nv</code></pre>
+  <pre><code>{"ok":true,"short":"https://snap.ggm.kr/nv","code":"nv","domain":"snap.ggm.kr"}</code></pre>
+
+  <p>JavaScript</p>
+  <pre><code>const r = await fetch("https://mylink.gim135587.workers.dev/api", {
+  method: "POST",
+  headers: { "Content-Type": "application/json" },
+  body: JSON.stringify({ url: "https://naver.com", key: "내 API 키" })
+});
+const data = await r.json();
+console.log(data.short);</code></pre>
+
+  <p>오류가 나면 <code>{"ok":false,"error":"이유"}</code>가 와요. format=text면 <code>Error: 이유</code>가 와요.</p>
+
+  <h2>제한</h2>
+  <p>같은 곳(IP)에서 1분에 만들 수 있는 개수가 정해져 있어요. 기본은 <b>1분에 5개</b>예요. 넘으면 1분 뒤에 다시 해 주세요. (429 오류)</p>
+
+  <h2>바로 써 보기</h2>
+  <div class="card try">
+    <input id="k" placeholder="내 API 키 (ml_...)" autocomplete="off">
+    <input id="u" placeholder="긴 주소 (https://...)">
+    <select id="d">
+      <option>my.ggm.kr</option><option>mylink.ggm.kr</option><option>link.ggm.kr</option><option>snap.ggm.kr</option><option>short.ggm.kr</option>
+    </select>
+    <input id="c" placeholder="원하는 코드 (선택)">
+    <button id="go">API 불러보기</button>
+    <pre id="out"><code>결과가 여기에 나와요</code></pre>
+  </div>
+</div>
+<script>
+const API = "https://mylink.gim135587.workers.dev";
+document.getElementById("go").onclick = async () => {
+  const q = new URLSearchParams({ key: document.getElementById("k").value.trim(), url: document.getElementById("u").value.trim(), domain: document.getElementById("d").value });
+  const c = document.getElementById("c").value.trim();
+  if (c) q.set("code", c);
+  const out = document.getElementById("out");
+  const shown = new URLSearchParams(q); if (shown.get("key")) shown.set("key", "ml_…");
+  out.textContent = "GET " + API + "/api?" + shown + "\n\n불러오는 중...";
+  try {
+    const r = await fetch(API + "/api?" + q);
+    out.textContent = "GET " + API + "/api?" + shown + "\n\n" + (await r.text());
+  } catch (e) {
+    out.textContent = "오류: " + e.message;
+  }
+};
+</script>
+</body>
+</html>
