@@ -99,6 +99,12 @@ async function api(path, body) {
   .modal .btns button { margin:0; }
   .modal .cancel { background:#334155; color:#e2e8f0; }
   .modal .merr { color:#f87171; font-size:13px; min-height:16px; margin-top:6px; }
+  .keybox { display:flex; gap:6px; align-items:center; }
+  .keybox code { flex:1; min-width:0; background:#0f172a; border:1px solid #334155; border-radius:10px; padding:12px; font-size:13px; color:#38bdf8; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .keybox button { width:auto; margin:0; padding:12px; font-size:13px; background:#334155; color:#e2e8f0; }
+  .keyhelp { font-size:13px; color:#94a3b8; line-height:1.6; margin:12px 0 0; }
+  .keyhelp a { color:#38bdf8; }
+  .modal .renew { background:transparent; color:#fca5a5; border:1px solid #3f1d1d; }
   .toast { position:fixed; left:50%; bottom:28px; transform:translateX(-50%); background:#334155; color:#e2e8f0; padding:10px 16px; border-radius:10px; font-size:14px; z-index:60; display:none; max-width:90%; text-align:center; }
 </style>
 </head>
@@ -156,6 +162,15 @@ async function api(path, body) {
     <div class="cnt"><span id="nickCnt">0</span>/20</div>
     <div class="merr" id="nickErr"></div>
     <div class="btns"><button class="cancel" id="nickCancel">취소</button><button id="nickSave">저장</button></div>
+  </div>
+</div>
+<div class="modal-bg" id="keyBg">
+  <div class="modal">
+    <h3>🔑 내 API 키</h3>
+    <div class="keybox"><code id="keyText">불러오는 중...</code><button id="keyCopy">복사</button></div>
+    <p class="keyhelp">이 키를 붙여서 API로 만든 링크는 <b>내 단축 링크</b> 목록에 나와요. 키는 남에게 알려주지 마세요.<br><a href="/api.html" target="_blank">API 사용법 보기 →</a></p>
+    <div class="merr" id="keyErr"></div>
+    <div class="btns"><button class="renew" id="keyNew">새 키 만들기</button><button class="cancel" id="keyClose">닫기</button></div>
   </div>
 </div>
 <div class="toast" id="toast"></div>
@@ -234,11 +249,13 @@ function renderAuth() {
     $("auth").innerHTML = `<button class="user-btn" id="userBtn">${pic}<span>${esc(user.nick)}</span></button>
       <div class="menu" id="menu">
         <button id="mNick">✏️ 닉네임 바꾸기</button>
+        <button id="mKey">🔑 API 키</button>
         <button class="out" id="mOut">↩︎ 로그아웃</button>
       </div>`;
     $("userBtn").onclick = (e) => { e.stopPropagation(); $("menu").classList.toggle("show"); };
     $("menu").onclick = (e) => e.stopPropagation();
     $("mNick").onclick = () => { $("menu").classList.remove("show"); openNick(); };
+    $("mKey").onclick = () => { $("menu").classList.remove("show"); openKey(); };
     $("mOut").onclick = () => {
       $("menu").classList.remove("show");
       if (!confirm(user.nick + " 님, 로그아웃할까요?")) return;
@@ -337,6 +354,32 @@ $("nickSave").onclick = async () => {
     if (e.expired) { closeNick(); setLoggedOut(); }
   }
   $("nickSave").disabled = false;
+};
+
+// ===== API 키 =====
+async function openKey(renew) {
+  $("keyBg").classList.add("show");
+  $("keyErr").textContent = "";
+  if (!renew) $("keyText").textContent = "불러오는 중...";
+  try {
+    const r = await api(renew ? "/apikey/new" : "/apikey", { session });
+    $("keyText").textContent = r.key;
+    if (renew) toast("새 키를 만들었어요. 예전 키는 이제 안 돼요.");
+  } catch (e) {
+    $("keyErr").textContent = e.message;
+    if (e.expired) { $("keyBg").classList.remove("show"); setLoggedOut(); }
+  }
+}
+$("keyClose").onclick = () => $("keyBg").classList.remove("show");
+$("keyBg").onclick = (e) => { if (e.target === $("keyBg")) $("keyBg").classList.remove("show"); };
+$("keyCopy").onclick = () => {
+  const k = $("keyText").textContent;
+  if (!k.startsWith("ml_")) return;
+  navigator.clipboard.writeText(k).then(() => toast("복사했어요"), () => toast(k));
+};
+$("keyNew").onclick = () => {
+  if (!confirm("새 키를 만들까요?\n지금 키는 바로 못 쓰게 돼요.")) return;
+  openKey(true);
 };
 
 // ===== 내 단축 링크 =====
