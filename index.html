@@ -374,7 +374,7 @@ function showKeyInfo(r) {
   $("keyWarn").className = "keywarn old";
   if (r.exists) {
     $("keyText").textContent = "ml_••••••••••••" + r.hint;
-    $("keyWarn").textContent = "키는 만들 때 한 번만 보여요. 잃어버렸으면 새 키를 만드세요.";
+    $("keyWarn").textContent = "키를 다시 볼 수 없습니다. 새 키를 만드세요.";
     $("keyNew").textContent = "새 키 만들기";
   } else {
     $("keyText").textContent = "아직 키가 없어요";
@@ -404,7 +404,7 @@ async function makeKey() {
     $("keyText").textContent = r.key;
     $("keyCopy").style.display = "";
     $("keyWarn").className = "keywarn new";
-    $("keyWarn").textContent = "⚠️ 이 키는 지금 한 번만 보여요. 창을 닫으면 다시 볼 수 없으니 꼭 복사해 두세요.";
+    $("keyWarn").textContent = "⚠️ 이 키는 한 번만 복사할 수 있습니다. 복사하거나 창을 닫으면 다시 볼 수 없습니다.";
     $("keyNew").textContent = "새 키 만들기";
   } catch (e) {
     $("keyErr").textContent = e.message;
@@ -423,7 +423,14 @@ $("keyBg").onclick = (e) => { if (e.target === $("keyBg")) closeKey(); };
 $("keyCopy").onclick = () => {
   const k = $("keyText").textContent;
   if (!k.startsWith("ml_") || k.includes("•")) return;
-  navigator.clipboard.writeText(k).then(() => toast("복사했어요"), () => toast(k));
+  navigator.clipboard.writeText(k).then(() => {
+    // 한 번 복사하면 바로 숨기기
+    $("keyText").textContent = "ml_••••••••••••" + k.slice(-4);
+    $("keyCopy").style.display = "none";
+    $("keyWarn").className = "keywarn old";
+    $("keyWarn").textContent = "키를 다시 볼 수 없습니다. 새 키를 만드세요.";
+    toast("복사했어요");
+  }, () => toast("복사가 안 됐어요. 키를 길게 눌러 직접 복사해 주세요."));
 };
 $("keyNew").onclick = () => {
   if (hasKey && !confirm("새 키를 만들까요?\n지금 키는 바로 못 쓰게 돼요.")) return;
