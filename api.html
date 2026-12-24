@@ -1,6 +1,12 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
+<style id="antiframe">html{display:none!important}</style>
+<script>
+// iframe 안에 넣으면 안 보이게 + 내 사이트를 따로 열기
+if (window.self === window.top) { document.getElementById("antiframe").remove(); }
+else { try { window.top.location = window.self.location.href; } catch (e) {} }
+</script>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <link rel="icon" href="/favicon.ico">
@@ -22,10 +28,6 @@
   th, td { text-align:left; padding:9px 6px; border-bottom:1px solid #334155; vertical-align:top; }
   th { color:#94a3b8; font-weight:400; }
   .req { color:#f87171; font-size:12px; }
-  .try { display:grid; gap:8px; }
-  .try input, .try select { width:100%; padding:12px; border-radius:10px; border:1px solid #334155; background:#0f172a; color:#e2e8f0; font-size:15px; }
-  .try button { padding:13px; border:0; border-radius:10px; background:#38bdf8; color:#0f172a; font-weight:700; font-size:15px; cursor:pointer; }
-  #out { min-height:20px; }
 </style>
 </head>
 <body>
@@ -74,34 +76,6 @@ console.log(data.short);</code></pre>
   <h2>제한</h2>
   <p>같은 곳(IP)에서 1분에 만들 수 있는 개수가 정해져 있어요. 기본은 <b>1분에 5개</b>예요. 넘으면 1분 뒤에 다시 해 주세요. (429 오류)</p>
 
-  <h2>바로 써 보기</h2>
-  <div class="card try">
-    <input id="k" placeholder="내 API 키 (ml_...)" autocomplete="off">
-    <input id="u" placeholder="긴 주소 (https://...)">
-    <select id="d">
-      <option>my.ggm.kr</option><option>mylink.ggm.kr</option><option>link.ggm.kr</option><option>snap.ggm.kr</option><option>short.ggm.kr</option>
-    </select>
-    <input id="c" placeholder="원하는 코드 (선택)">
-    <button id="go">API 불러보기</button>
-    <pre id="out"><code>결과가 여기에 나와요</code></pre>
-  </div>
 </div>
-<script>
-const API = "https://mylink.gim135587.workers.dev";
-document.getElementById("go").onclick = async () => {
-  const q = new URLSearchParams({ key: document.getElementById("k").value.trim(), url: document.getElementById("u").value.trim(), domain: document.getElementById("d").value });
-  const c = document.getElementById("c").value.trim();
-  if (c) q.set("code", c);
-  const out = document.getElementById("out");
-  const shown = new URLSearchParams(q); if (shown.get("key")) shown.set("key", "ml_…");
-  out.textContent = "GET " + API + "/api?" + shown + "\n\n불러오는 중...";
-  try {
-    const r = await fetch(API + "/api?" + q);
-    out.textContent = "GET " + API + "/api?" + shown + "\n\n" + (await r.text());
-  } catch (e) {
-    out.textContent = "오류: " + e.message;
-  }
-};
-</script>
 </body>
 </html>
