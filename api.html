@@ -74,8 +74,18 @@ console.log(data.short);</code></pre>
   <p>오류가 나면 <code>{"ok":false,"error":"이유"}</code>가 와요. format=text면 <code>Error: 이유</code>가 와요.</p>
 
   <h2>제한</h2>
-  <p>같은 곳(IP)에서 1분에 만들 수 있는 개수가 정해져 있어요. 기본은 <b>1분에 5개</b>예요. 넘으면 1분 뒤에 다시 해 주세요. (429 오류)</p>
+  <p>같은 곳(IP)에서 <b id="rate">1분에 만들 수 있는 개수</b>가 정해져 있어요. 넘으면 1분 뒤에 다시 해 주세요. (429 오류)</p>
 
 </div>
+<script>
+// 관리자 페이지에서 정한 횟수 제한을 받아 와서 보여 주기
+fetch("https://mylink.gim135587.workers.dev/limits")
+  .then((r) => r.json())
+  .then((d) => {
+    const n = Number(d.rateMax);
+    document.getElementById("rate").textContent = n > 0 ? "1분에 " + n + "개" : "제한 없음";
+  })
+  .catch(() => {});
+</script>
 </body>
 </html>
