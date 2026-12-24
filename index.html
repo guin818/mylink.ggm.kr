@@ -1,6 +1,12 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
+<style id="antiframe">html{display:none!important}</style>
+<script>
+// iframe 안에 넣으면 안 보이게 + 내 사이트를 따로 열기
+if (window.self === window.top) { document.getElementById("antiframe").remove(); }
+else { try { window.top.location = window.self.location.href; } catch (e) {} }
+</script>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <link rel="icon" href="/favicon.ico">
@@ -102,6 +108,9 @@ async function api(path, body) {
   .keybox { display:flex; gap:6px; align-items:center; }
   .keybox code { flex:1; min-width:0; background:#0f172a; border:1px solid #334155; border-radius:10px; padding:12px; font-size:13px; color:#38bdf8; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   .keybox button { width:auto; margin:0; padding:12px; font-size:13px; background:#334155; color:#e2e8f0; }
+  .keywarn { font-size:13px; margin-top:10px; line-height:1.5; }
+  .keywarn.new { color:#fbbf24; background:#422006; border-radius:8px; padding:8px 10px; }
+  .keywarn.old { color:#94a3b8; }
   .keyhelp { font-size:13px; color:#94a3b8; line-height:1.6; margin:12px 0 0; }
   .keyhelp a { color:#38bdf8; }
   .modal .renew { background:transparent; color:#fca5a5; border:1px solid #3f1d1d; }
@@ -167,7 +176,8 @@ async function api(path, body) {
 <div class="modal-bg" id="keyBg">
   <div class="modal">
     <h3>🔑 내 API 키</h3>
-    <div class="keybox"><code id="keyText">불러오는 중...</code><button id="keyCopy">복사</button></div>
+    <div class="keybox"><code id="keyText">불러오는 중...</code><button id="keyCopy" style="display:none">복사</button></div>
+    <div class="keywarn" id="keyWarn"></div>
     <p class="keyhelp">이 키를 붙여서 API로 만든 링크는 <b>내 단축 링크</b> 목록에 나와요. 키는 남에게 알려주지 마세요.<br><a href="/api.html" target="_blank">API 사용법 보기 →</a></p>
     <div class="merr" id="keyErr"></div>
     <div class="btns"><button class="renew" id="keyNew">새 키 만들기</button><button class="cancel" id="keyClose">닫기</button></div>
@@ -356,30 +366,68 @@ $("nickSave").onclick = async () => {
   $("nickSave").disabled = false;
 };
 
-// ===== API 키 =====
-async function openKey(renew) {
+// ===== API 키 (만들 때 한 번만 보임) =====
+let hasKey = false;
+function showKeyInfo(r) {
+  hasKey = !!r.exists;
+  $("keyCopy").style.display = "none";
+  $("keyWarn").className = "keywarn old";
+  if (r.exists) {
+    $("keyText").textContent = "ml_••••••••••••" + r.hint;
+    $("keyWarn").textContent = "키는 만들 때 한 번만 보여요. 잃어버렸으면 새 키를 만드세요.";
+    $("keyNew").textContent = "새 키 만들기";
+  } else {
+    $("keyText").textContent = "아직 키가 없어요";
+    $("keyWarn").textContent = "";
+    $("keyNew").textContent = "키 만들기";
+  }
+}
+async function openKey() {
   $("keyBg").classList.add("show");
   $("keyErr").textContent = "";
-  if (!renew) $("keyText").textContent = "불러오는 중...";
+  $("keyText").textContent = "불러오는 중...";
+  $("keyCopy").style.display = "none";
+  $("keyWarn").textContent = "";
   try {
-    const r = await api(renew ? "/apikey/new" : "/apikey", { session });
-    $("keyText").textContent = r.key;
-    if (renew) toast("새 키를 만들었어요. 예전 키는 이제 안 돼요.");
+    showKeyInfo(await api("/apikey", { session }));
   } catch (e) {
     $("keyErr").textContent = e.message;
     if (e.expired) { $("keyBg").classList.remove("show"); setLoggedOut(); }
   }
 }
-$("keyClose").onclick = () => $("keyBg").classList.remove("show");
-$("keyBg").onclick = (e) => { if (e.target === $("keyBg")) $("keyBg").classList.remove("show"); };
+async function makeKey() {
+  $("keyNew").disabled = true;
+  $("keyErr").textContent = "";
+  try {
+    const r = await api("/apikey/new", { session });
+    hasKey = true;
+    $("keyText").textContent = r.key;
+    $("keyCopy").style.display = "";
+    $("keyWarn").className = "keywarn new";
+    $("keyWarn").textContent = "⚠️ 이 키는 지금 한 번만 보여요. 창을 닫으면 다시 볼 수 없으니 꼭 복사해 두세요.";
+    $("keyNew").textContent = "새 키 만들기";
+  } catch (e) {
+    $("keyErr").textContent = e.message;
+    if (e.expired) { $("keyBg").classList.remove("show"); setLoggedOut(); }
+  }
+  $("keyNew").disabled = false;
+}
+function closeKey() {
+  if ($("keyCopy").style.display !== "none" && !confirm("키를 복사했나요?\n닫으면 다시 볼 수 없어요.")) return;
+  $("keyBg").classList.remove("show");
+  $("keyText").textContent = "";
+  $("keyCopy").style.display = "none";
+}
+$("keyClose").onclick = closeKey;
+$("keyBg").onclick = (e) => { if (e.target === $("keyBg")) closeKey(); };
 $("keyCopy").onclick = () => {
   const k = $("keyText").textContent;
-  if (!k.startsWith("ml_")) return;
+  if (!k.startsWith("ml_") || k.includes("•")) return;
   navigator.clipboard.writeText(k).then(() => toast("복사했어요"), () => toast(k));
 };
 $("keyNew").onclick = () => {
-  if (!confirm("새 키를 만들까요?\n지금 키는 바로 못 쓰게 돼요.")) return;
-  openKey(true);
+  if (hasKey && !confirm("새 키를 만들까요?\n지금 키는 바로 못 쓰게 돼요.")) return;
+  makeKey();
 };
 
 // ===== 내 단축 링크 =====
